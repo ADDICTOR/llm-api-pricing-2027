@@ -9,9 +9,11 @@ An open-source, machine-readable **2026–2027 LLM API pricing dataset** and **z
 
 > **Interactive Web Tools (100% client-side, no login):**
 > - [CalcTokens API & Cache Cost Calculator](https://calctokens.com) — Interactive token, cache-hit, and batch bill simulator
+> - [Cloud GPU Hourly & Monthly Pricing Comparator](https://calctokens.com/gpu-pricing/) — Compare RTX 4090, L40S, A100, H100, H200, B200 & B300 hourly/monthly cloud rates
+> - [LLM VRAM & Self-Hosting GPU Calculator](https://calctokens.com/vram-calculator/) — Compute exact FP16/FP8/Q4_K_M weights + KV-Cache VRAM (1B–700B) & cheapest fitting cloud GPUs
 > - [Self-Hosted GPU vs. Serverless API Breakeven](https://calctokens.com/calculators/self-host-gpu-vs-api/) — Compare RTX 4090 / L40S / H100 TCO against API bills
 > - [AI Coding Agent Session Cost Calculator](https://calctokens.com/calculators/ai-coding-agent-cost/) — Model multi-turn repo context growth and cache TTL expiry
-> - [Canonical Live JSON Feed](https://calctokens.com/models-pricing-2026-12.json) — Hosted edge endpoint for CI/CD cost monitoring
+> - [Canonical Live JSON Feeds](https://calctokens.com/models-pricing-2026-12.json) — Hosted edge endpoints for CI/CD cost monitoring ([GPU & VRAM JSON](https://calctokens.com/gpu-pricing-2026-12.json))
 
 ---
 
