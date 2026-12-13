@@ -309,6 +309,22 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps([asdict(e) for e in estimates], indent=2))
         else:
             print(format_comparison_table(estimates))
+        if args.budget_monthly_usd is not None:
+            eligible = [e for e in estimates if not e.exceeds_context_window]
+            if not eligible:
+                print(
+                    f"CI BUDGET FAILED: no model fits {args.input_tokens:,} input tokens.",
+                    file=sys.stderr,
+                )
+                return 2
+            cheapest = min(eligible, key=lambda item: item.monthly_cost_usd)
+            if cheapest.monthly_cost_usd > args.budget_monthly_usd:
+                print(
+                    f"CI BUDGET EXCEEDED: cheapest eligible model {cheapest.name} "
+                    f"(${cheapest.monthly_cost_usd:,.2f}/mo) > ${args.budget_monthly_usd:,.2f}/mo",
+                    file=sys.stderr,
+                )
+                return 2
         return 0
 
     model = find_model(models, args.model)
