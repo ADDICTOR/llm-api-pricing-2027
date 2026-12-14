@@ -162,6 +162,32 @@ class CliIntegrationTests(unittest.TestCase):
         self.assertEqual(over_budget.returncode, 2)
         self.assertIn("CI BUDGET EXCEEDED", over_budget.stderr)
 
+    def test_cli_rejects_nan_budget_and_over_context_single_model(self) -> None:
+        script = str(REPO_ROOT / "scripts" / "estimate_cost.py")
+        nan_proc = subprocess.run(
+            [sys.executable, script, "--compare", "--budget-monthly-usd", "nan"],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(nan_proc.returncode, 2)
+
+        nan_cache = subprocess.run(
+            [sys.executable, script, "--model", "deepseek-flash", "--cache-hit", "nan"],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(nan_cache.returncode, 2)
+
+        over_ctx_single = subprocess.run(
+            [
+                sys.executable, script, "--model", "deepseek-flash",
+                "--input-tokens", "150000", "--output-tokens", "1000",
+                "--requests-per-day", "1000", "--cache-hit", "0",
+                "--budget-monthly-usd", "1500",
+            ],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(over_ctx_single.returncode, 2)
+        self.assertIn("CI CONTEXT GATE FAILED", over_ctx_single.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

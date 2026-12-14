@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -123,8 +124,8 @@ def estimate_model_cost(
     """Calculate per-call, daily, 30-day monthly, and annual costs for a model."""
     if input_tokens < 0 or output_tokens < 0:
         raise ValueError("Token counts must be non-negative.")
-    if not 0.0 <= cache_hit_rate <= 1.0:
-        raise ValueError("cache_hit_rate must be between 0.0 and 1.0.")
+    if not math.isfinite(cache_hit_rate) or not 0.0 <= cache_hit_rate <= 1.0:
+        raise ValueError("cache_hit_rate must be a finite number between 0.0 and 1.0.")
     if requests_per_day < 1:
         raise ValueError("requests_per_day must be at least 1.")
 
@@ -283,11 +284,24 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.list:
         if args.json:
-            print(json.dumps([{"slug": m["slug"], "name": m["name"], "provider": m["provider"]} for m in models], indent=2))
+            print(json.dumps([{"slug": m["slug"], "name": m["name"], "provider": m["provider"]} for m in models], indent=2, allow_nan=False))
         else:
             for m in models:
                 print(f"{m['slug']:<22} {m['provider']:<10} {m['name']} (${m['input_per_m']}/${m['output_per_m']})")
         return 0
+
+    if not math.isfinite(args.cache_hit) or not 0.0 <= args.cache_hit <= 1.0:
+        print(f"INVALID INPUT: --cache-hit must be finite in [0.0, 1.0] (got {args.cache_hit!r}).", file=sys.stderr)
+        return 2
+    if args.input_tokens < 0 or args.output_tokens < 0 or args.requests_per_day < 1:
+        print("INVALID INPUT: token counts must be >= 0 and --requests-per-day >= 1.", file=sys.stderr)
+        return 2
+    if args.budget_monthly_usd is not None and (not math.isfinite(args.budget_monthly_usd) or args.budget_monthly_usd < 0.0):
+        print(
+            f"INVALID INPUT: --budget-monthly-usd must be a finite number >= 0 (got {args.budget_monthly_usd!r}).",
+            file=sys.stderr,
+        )
+        return 2
 
     if not args.compare and not args.model:
         args.compare = True
@@ -306,7 +320,7 @@ def main(argv: list[str] | None = None) -> int:
             for m in models
         ]
         if args.json:
-            print(json.dumps([asdict(e) for e in estimates], indent=2))
+            print(json.dumps([asdict(e) for e in estimates], indent=2, allow_nan=False))
         else:
             print(format_comparison_table(estimates))
         if args.budget_monthly_usd is not None:
@@ -339,17 +353,25 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     if args.json:
-        print(json.dumps(asdict(estimate), indent=2))
+        print(json.dumps(asdict(estimate), indent=2, allow_nan=False))
     else:
         print(format_single_report(estimate, args))
 
-    if args.budget_monthly_usd is not None and estimate.monthly_cost_usd > args.budget_monthly_usd:
-        print(
-            f"CI BUDGET EXCEEDED: ${estimate.monthly_cost_usd:,.2f}/mo > "
-            f"${args.budget_monthly_usd:,.2f}/mo",
-            file=sys.stderr,
-        )
-        return 2
+    if args.budget_monthly_usd is not None:
+        if estimate.exceeds_context_window:
+            print(
+                f"CI CONTEXT GATE FAILED: {estimate.name} ({estimate.context_k}K context) "
+                f"cannot fit {args.input_tokens:,} input tokens.",
+                file=sys.stderr,
+            )
+            return 2
+        if estimate.monthly_cost_usd > args.budget_monthly_usd:
+            print(
+                f"CI BUDGET EXCEEDED: ${estimate.monthly_cost_usd:,.2f}/mo > "
+                f"${args.budget_monthly_usd:,.2f}/mo",
+                file=sys.stderr,
+            )
+            return 2
     return 0
 
 
